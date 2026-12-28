@@ -1,0 +1,47 @@
+design has four major stages:
+1. APB master – generates APB read/write transactions.
+2. APB slave and register bank – receives APB transactions and stores or returns register data.
+3. Byte controller – converts register commands into byte-level I2C operations.
+4. Bit controller – generates the actual SCL and SDA waveforms.
+
+APB Master module:
+The APB master initiates read and write transactions by generating the address,
+write data, transfer direction, peripheral select and enable signals. 
+It follows the APB protocol, which consists of IDLE, SETUP and ACCESS phases.
+
+
+APB Slave and register module:
+The APB slave responds to the APB master. 
+It decodes the address, performs register write operations during valid write transfers 
+and provides register data during read transfers.
+These registers are used to configure and control the I2C controller.
+
+Register	Address	Purpose:
+PRESCALAR	0x00	Controls I2C clock timing
+CONTROL	0x04	Enables the I2C controller
+TRANSMIT	0x08	Stores data to transmit
+COMMAND	0x0C	Requests START, STOP, READ or WRITE
+RECEIVE	0x10	Stores received data
+STATUS	0x14	Reports I2C status
+
+Purpose of the top module:
+The top-level module integrates the APB master, APB slave/register bank, byte controller and
+bit controller. It connects the APB interface to the I2C controller and provides the external SCL and SDA connections. 
+It also handles the internal signal connections and reset distribution between the modules.
+
+Byte controller:
+The byte controller is responsible for handling complete byte-level operations in the I2C protocol. It consists of an FSM with six states: IDLE, START, WRITE, READ, ACK and STOP.
+When a command is received from the APB slave, the byte controller identifies the requested operation and sends the corresponding command to the bit controller.
+During WRITE operation, it loads the input data into a shift register and transmits the data MSB first, one bit at a time. A bit counter tracks the eight transferred bits.
+During READ operation, it receives individual bits from the bit controller and shifts them into the shift register. After receiving eight bits, it stores the complete byte in the output register.
+After every byte transfer, it handles the ninth clock pulse for ACK or NACK. Finally, if STOP is requested, it sends the STOP command to the bit controller.
+The byte controller and bit controller communicate using a command and acknowledgement handshake.
+
+Bit controller:
+The bit controller is responsible for generating the actual SCL and SDA signals in my APB-to-I2C project.
+It contains an FSM with 18 states, which are divided into IDLE, START, STOP, READ and WRITE operations.
+I have used a clock divider to generate a clock enable signal from the system clock. The FSM progresses based on this enable signal and also considers clock stretching.
+For the I2C bus, I have implemented open-drain behaviour. The controller either pulls the lines LOW or releases them using high impedance. External pull-up resistors make the lines HIGH.
+During WRITE operation, the controller sets SDA according to the input data and generates the required SCL transitions. During READ operation, it releases SDA and samples the received data when SCL rises.
+I have also implemented two-flop synchronizers for SCL and SDA, clock stretching detection, arbitration loss detection and bus busy detection.
+Finally, after completing each bit-level operation, the bit controller sends an acknowledgement to the byte controller so that the next operation can begin
